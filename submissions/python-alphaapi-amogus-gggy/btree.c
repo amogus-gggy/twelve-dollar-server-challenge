@@ -285,6 +285,16 @@ static int append_text(sqlite3_str *out, Field field) {
     return 1;
 }
 
+static void append_u64(sqlite3_str *out, u64 value) {
+    char digits[20];
+    char *end = digits + sizeof(digits), *p = end;
+    do {
+        *--p = (char)('0' + value % 10);
+        value /= 10;
+    } while (value);
+    sqlite3_str_append(out, p, (int)(end - p));
+}
+
 static int append_post(Reader *reader, sqlite3_str *out, i64 id, unsigned count,
                        int positioned) {
     int comparison;
@@ -298,13 +308,17 @@ static int append_post(Reader *reader, sqlite3_str *out, i64 id, unsigned count,
         !record(users, user, 2) || user[0].type != 0)
         return 0;
 
-    sqlite3_str_appendf(out, "{\"id\":%lld,\"body\":", id);
+    sqlite3_str_appendall(out, "{\"id\":");
+    append_u64(out, (u64)id);
+    sqlite3_str_appendall(out, ",\"body\":");
     if (!append_text(out, post[2])) return 0;
     sqlite3_str_appendall(out, ",\"created_at\":");
     if (!append_text(out, post[3])) return 0;
     sqlite3_str_appendall(out, ",\"author\":");
     if (!append_text(out, user[1])) return 0;
-    sqlite3_str_appendf(out, ",\"like_count\":%u}", count);
+    sqlite3_str_appendall(out, ",\"like_count\":");
+    append_u64(out, count);
+    sqlite3_str_appendchar(out, 1, '}');
     return 1;
 }
 
@@ -374,7 +388,11 @@ static int feed_json(Reader *reader, sqlite3_str *out) {
    sqlite3_free(). Returns 1 on a valid result (which may be empty for a
    missing row), 0 on a hard read error. */
 static int read_current_raw(Reader *reader, i64 id, RawResult *out) {
-    sqlite3_str *str = sqlite3_str_new(NULL);
+    char buffer[8192];
+    StrAccum accumulator;
+    sqlite3_str *str = &accumulator;
+    sqlite3StrAccumInit(str, NULL, buffer, id == 0 ? sizeof(buffer) : 1024,
+                        SQLITE_MAX_LENGTH);
     int success = 0;
     if (id == 0) {
         success = feed_json(reader, str);
@@ -395,7 +413,7 @@ static int read_current_raw(Reader *reader, i64 id, RawResult *out) {
     }
     int length = sqlite3_str_length(str);
     int error = sqlite3_str_errcode(str);
-    char *text = sqlite3_str_finish(str);
+    char *text = sqlite3StrAccumFinish(str);
     out->data = NULL;
     out->length = 0;
     out->valid = 0;

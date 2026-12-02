@@ -55,8 +55,8 @@ class APIError(Exception):
 
 class ReadBatcher:
     __slots__ = ("connection", "loop", "pending", "timer")
-    LIMIT = 256
-    DELAY = 0.050
+    LIMIT = 2048
+    DELAY = 0.100
 
     def __init__(self, connection, loop):
         self.connection = connection
@@ -109,8 +109,8 @@ class ReadBatcher:
 
 class WriteBatcher:
     __slots__ = ("connection", "loop", "pending", "timer")
-    LIMIT = 256
-    DELAY = 0.050
+    LIMIT = 2048
+    DELAY = 0.100
 
     def __init__(self, connection, loop):
         self.connection = connection
@@ -193,6 +193,8 @@ def make_app(sqlite_path, secret):
     if execute_sql(connection, "PRAGMA journal_mode=WAL", ())[0] != [("wal",)]:
         raise RuntimeError("Could not enable WAL")
     execute_sql(connection, "PRAGMA synchronous=NORMAL", ())
+    # Checkpoint less often so write batches spend less time in the checkpoint path.
+    execute_sql(connection, "PRAGMA wal_autocheckpoint=4096", ())
     execute_sql(connection, "PRAGMA foreign_keys=ON", ())
     started = time.monotonic()
 
