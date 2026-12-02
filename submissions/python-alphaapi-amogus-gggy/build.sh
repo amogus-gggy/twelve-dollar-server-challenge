@@ -33,12 +33,15 @@ tar -xf "$pyaio_archive" -C "$alphaapi_src/pyaio" --strip-components=1
 # The packaged crate can contain CRLF in this file; normalize it before applying our LF patch.
 sed -i 's/\r$//' "$alphaapi_src/pyaio/src/lib.rs"
 patch --batch -d "$alphaapi_src/pyaio" -p1 < pyaio-overflow.patch
+patch --batch -d "$alphaapi_src" -p1 < alphaapi-serialize-fast.patch
 
 rust_bin=/opt/alphaapi-rust/toolchains/1.98.1-x86_64-unknown-linux-gnu/bin
 if [[ -x "$rust_bin/cargo" ]]; then
     export PATH="$rust_bin:$PATH"
 fi
 export PYO3_PYTHON="$PWD/.venv/bin/python"
+export CARGO_PROFILE_RELEASE_LTO=fat
+export CARGO_PROFILE_RELEASE_PANIC=abort
 export RUSTFLAGS="${RUSTFLAGS:-} -C target-cpu=native"
 alphaapi_target="$PWD/.build/alphaapi-target"
 cargo build --locked --release --lib --manifest-path "$alphaapi_src/Cargo.toml" --target-dir "$alphaapi_target"

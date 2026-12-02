@@ -56,7 +56,7 @@ class APIError(Exception):
 class ReadBatcher:
     __slots__ = ("connection", "loop", "pending", "timer")
     LIMIT = 2048
-    DELAY = 0.100
+    DELAY = 0.001
 
     def __init__(self, connection, loop):
         self.connection = connection
@@ -282,7 +282,7 @@ def make_app(sqlite_path, secret):
             path("/", not_found),
             path("/<path:unmatched>", not_found),
         ],
-        settings_config={"HTTP2_ENABLED": False},
+        settings_config={"HTTP2_ENABLED": False, "SECURITY_HEADERS": False},
     )
 
 
